@@ -1,0 +1,36 @@
+name: Mockatoo GitHub E2E
+
+on:
+  push:
+    branches: [mockatoo-mdto-github-signin-e2e]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  github-sign-in:
+    runs-on: ubuntu-24.04
+    env:
+      MOCKATOO_TEST_EMAIL: ${{ secrets.MOCKATOO_TEST_EMAIL }}
+      MOCKATOO_TEST_PASSWORD: ${{ secrets.MOCKATOO_TEST_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24.13.0"
+      - uses: pnpm/action-setup@v4
+      - run: pnpm install --frozen-lockfile
+      - run: sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list && pnpm exec playwright install --with-deps chromium
+      - name: Notice when Mockatoo credentials are unavailable
+        if: ${{ !env.MOCKATOO_TEST_EMAIL || !env.MOCKATOO_TEST_PASSWORD }}
+        run: echo "::notice::MOCKATOO_TEST_EMAIL and MOCKATOO_TEST_PASSWORD are not configured; the full GitHub sign-in test will skip."
+      - name: Run GitHub sign-in tests
+        run: pnpm test:e2e e2e/github-signin.spec.ts
+        env:
+          ENV: dev
+          TURNSTILE_SECRET_KEY: dummy-turnstile-secret
+          BETTER_AUTH_SECRET: dummy-better-auth-secret-32chars
+          BETTER_AUTH_URL: http://127.0.0.1:4173
+          GITHUB_CLIENT_ID: dummy-github-client-id
+          GITHUB_CLIENT_SECRET: dummy-github-client-secret
